@@ -1,0 +1,53 @@
+#include <Mouse.h>
+
+// So far just right only, once works then add the left as well
+const int rightPin = A2;          // Pin for the right movement
+const float rightOnVpp  = 1.15;   // Above threshold to start the movement
+const float rightOffVpp = 1.05;   // Below threshold to stop moving
+
+bool ready = false;
+bool movingRight = false;
+
+void setup() {
+  Serial.begin(115200);
+  Mouse.begin();
+}
+
+void loop() {
+  // Measuring the highest and lowest 
+  int lowest = 1023;
+  int highest = 0;
+  unsigned long start = millis();
+
+  while (millis() - start < 50) {
+    int sample = analogRead(rightPin);
+    if (sample < lowest) lowest = sample;
+    if (sample > highest) highest = sample;
+  }
+
+  // Printing the voltages
+  float vpp = (highest - lowest) * 5.0 / 1023.0;
+  Serial.println(vpp, 3);
+
+  // Zero thresholds means it doesn't move
+  if (rightOffVpp <= 0 || rightOnVpp <= rightOffVpp ||
+      rightOnVpp >= 5 || highest == 1023) {
+    ready = false;
+    movingRight = false;
+    return;
+  }
+
+  // Relax first, start on high, end on low
+  if (vpp <= rightOffVpp) {
+    ready = true;
+    movingRight= false;
+  } else if (ready && vpp >= rightOnVpp) {
+    movingRight = true;
+  }
+
+  // Movement continues between the thresholds, so no need for continuous moving
+  if (movingRight) {
+    Mouse.move(10, 0, 0);
+    Serial.println("right move successful");
+  }
+}
