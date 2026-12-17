@@ -1,6 +1,6 @@
 #include <Mouse.h>
 
-// Enter your measured thresholds in volts (Vpp)
+// Establishing suitable thresholds in Vpp
 const float clickVpp   = 0.1;  // Sets click threshold
 const float releaseVpp = 0.04;  // Sets relaxation threshold
 
@@ -15,7 +15,7 @@ void setup() {
 
 void loop() {
 
-  // Measure the EMG signal over 50 ms
+  // Measures the EMG signal over 50 ms
   int lowest = 1023;
   int highest = 0;
 
@@ -28,13 +28,13 @@ void loop() {
     if (sample > highest) highest = sample;
   }
 
-  // Calculate peak-to-peak voltage
+  // Calculates Vpp
   float vpp = (highest - lowest) * 5.0 / 1023.0;
 
-  // Display Vpp in Serial Plotter
+  // Displays Vpp in Serial Plotter
   Serial.println(vpp, 3);
 
-  // Prevent invalid thresholds and saturated readings
+  // Prevents invalid thresholds and saturated readings
   if (releaseVpp <= 0 || releaseVpp >= clickVpp ||
       clickVpp >= 5 || highest == 1023) {
     ready = false;
@@ -42,13 +42,13 @@ void loop() {
     return;
   }
 
-  // Detect muscle relaxation
+  // Detects muscle relaxation
   if (!ready) {
 
     if (vpp <= releaseVpp) count++;
     else count = 0;
 
-    // Allow another click after relaxation
+    // Allows another click after relaxation
     if (count == 1) {
       ready = true;
       count = 0;
@@ -56,11 +56,11 @@ void loop() {
 
   } else {
 
-    // Detect muscle contraction
+    // Detects muscle contraction
     if (vpp >= clickVpp) count++;
     else count = 0;
 
-    // Perform one left mouse click
+    // Performs one left mouse click
     if (count == 1) {
       Mouse.click(MOUSE_LEFT);
       Serial.println("Click Successful");
