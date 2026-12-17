@@ -1,0 +1,53 @@
+#include <Mouse.h>
+
+// Up movement and then add the down later
+const int upPin = A3;        // Up pin is A3
+const float upOnVpp  = 1;
+const float upOffVpp = 0.1;
+
+bool ready = false;
+bool movingUp = false;
+
+void setup() {
+  Serial.begin(115200);
+  Mouse.begin();
+}
+
+void loop() {
+  // Measuring the readings
+  int lowest = 1023;
+  int highest = 0;
+  unsigned long start = millis();
+
+  while (millis() - start < 50) {
+    int sample = analogRead(upPin);
+    if (sample < lowest) lowest = sample;
+    if (sample > highest) highest = sample;
+  }
+
+  // Print the read input
+  float vpp = (highest - lowest) * 5.0 / 1023.0;
+  Serial.println(vpp, 3);
+
+  // If there is no reading there is no movement
+  if (upOffVpp <= 0 || upOnVpp <= upOffVpp ||
+      upOnVpp >= 5 || highest == 1023) {
+    ready = false;
+    movingUp = false;
+    return;
+  }
+
+  // Relaxed is where it starts from 
+  if (vpp <= upOffVpp) {
+    ready = true;
+    movingUp= false;
+  } else if (ready && vpp >= rightOnVpp) {
+    movingUp = true;
+  }
+
+  // Keep on moving in between the the two thresholds
+  if (movingUp) {
+    Mouse.move(0, 10, 0);
+    Serial.println("right move successful");
+  }
+}
