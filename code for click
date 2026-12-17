@@ -1,0 +1,39 @@
+const float vRef = 5.0;        // Reference value for conversion of ADC to volts
+const float threshold = 2.0;   // Not sure what the value is, placeholder here for now
+#include <Mouse.h>       
+const int safetyPin = A1;      // Connect a wire from GND to pin here so don't lose control of mouse
+
+void setup() {
+  Serial.begin(115200);  
+  pinMode(safetyPin, INPUT_PULLUP);  // Prevents static noise when unplugged
+}
+
+void loop() {
+  if (digitalRead(safetyPin) == LOW) {
+    Mouse.begin();                                      // Turns on mouse click
+    int ADCvalueC = analogRead(A0);                     // Click is read from pin A0
+    float voltageC = (ADCvalueC * vRef)/ 1023.0;        // Converting ADC to voltage
+
+    int ADCvalueLR = analogRead(A2);                    // Repeat this code for other electrodes and pin inputs
+    float voltageLR = (ADCvalueLR * vRef)/ 1023.0;      // Converting ADC to voltage
+
+    Serial.println(voltageC);                           // Live voltage
+
+    if (voltageC > threshold){                          // Is click just one pin or combined with other pins?
+      Mouse.click(MOUSE_LEFT);
+      Serial.println("Mouse click on");
+      Mouse.end();
+    }
+
+    if (voltageLR > threshold){                     // Repeat this for other pins
+      Mouse.move(10, 0, 2);
+      Serial.println("Mouse click on");
+      Mouse.end();
+    }
+
+  } else {
+      Mouse.release(MOUSE_ALL);     // Turns off mouse function
+    }
+  delay(10);
+
+}
