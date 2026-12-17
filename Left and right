@@ -1,19 +1,20 @@
 #include <Mouse.h>
 
-// Right
-const int rightPin = A2;          // Pin for the right movement
-const float rightOnVpp  = 1.15;   // Above threshold to start the movement
-const float rightOffVpp = 1.05;   // Below threshold to stop moving
+// Arduino Leonardo: horizontal movement only. A0 is unused.
+// Use two separate isolated EMG outputs in the 0-5 V input range.
+const int leftPin  = A1;
+const int rightPin = A2;
+
+// Enter your four measured thresholds in volts peak-to-peak.
+// Keep all four at zero to measure both channels without moving the cursor.
+const float leftOnVpp   = 0.15;  // Start moving left
+const float leftOffVpp  = 0.025;  // Stop moving left
+const float rightOnVpp  = 0.2;  // Start moving right
+const float rightOffVpp = 0.09;  // Stop moving right
 
 bool ready = false;
-bool movingRight = false;
-
-// Left
-const int leftPin = A1;          // Pin for the right movement
-const float leftOnVpp  = 1.15;   // Above threshold to start the movement
-const float leftOffVpp = 1.05;   // Below threshold to stop moving
-
 bool movingLeft = false;
+bool movingRight = false;
 
 void setup() {
   Serial.begin(115200);
@@ -21,56 +22,62 @@ void setup() {
 }
 
 void loop() {
-  // Measuring the highest and lowest 
-  int lowest = 1023;
-  int highest = 0;
+  int leftMin = 1023, leftMax = 0;
+  int rightMin = 1023, rightMax = 0;
   unsigned long start = millis();
 
+  // Sample both inputs during the same 50 ms window.
   while (millis() - start < 50) {
-    int sample = analogRead(rightPin);
-    if (sample < lowest) lowest = sample;
-    if (sample > highest) highest = sample;
+    analogRead(leftPin);  // Discard the first reading after switching inputs
+    int left = analogRead(leftPin);
+    if (left < leftMin) leftMin = left;
+    if (left > leftMax) leftMax = left;
+
+    analogRead(rightPin);
+    int right = analogRead(rightPin);
+    if (right < rightMin) rightMin = right;
+    if (right > rightMax) rightMax = right;
   }
 
-  // Printing the voltages
-  float vpp = (highest - lowest) * 5.0 / 1023.0;
-  Serial.println(vpp, 3);
+  // Convert each peak-to-peak reading to volts using a 5 V reference.
+  float leftVpp  = (leftMax - leftMin) * 5.0 / 1023.0;
+  float rightVpp = (rightMax - rightMin) * 5.0 / 1023.0;
 
-  // Zero thresholds means it doesn't move
-  if (rightOffVpp <= 0 || rightOnVpp <= rightOffVpp ||
-      rightOnVpp >= 5 || highest == 1023) {
-    ready = false;
+  Serial.print("Left_Vpp:");
+  Serial.print(leftVpp, 3);
+  Serial.print(",Right_Vpp:");
+  Serial.println(rightVpp, 3);
+
+  // Measure only if any threshold is unset, invalid or an input clips high.
+  bool leftValid = leftOffVpp > 0 && leftOffVpp < leftOnVpp && leftOnVpp < 5;
+  bool rightValid = rightOffVpp > 0 && rightOffVpp < rightOnVpp && rightOnVpp < 5;
+  if (!leftValid || !rightValid || leftMax == 1023 || rightMax == 1023) {
+    movingLeft = false;
     movingRight = false;
+    ready = false;
     return;
   }
 
-  // Relax first, start on high, end on low
-  if (vpp <= rightOffVpp) {
-    ready = true;
-    movingRight= false;
-  } else if (ready && vpp >= rightOnVpp) {
-    movingRight = true;
+  // Start only after both muscles have relaxed together.
+  if (!ready) {
+    ready = leftVpp <= leftOffVpp && rightVpp <= rightOffVpp;
+    return;
   }
 
-  // Movement continues between the thresholds, so no need for continuous moving
-  if (movingRight) {
-    Mouse.move(10, 0, 0);
-    Serial.println("right move successful");
+  // Keep each direction's previous state between its two thresholds.
+  if (leftVpp >= leftOnVpp) movingLeft = true;
+  if (leftVpp <= leftOffVpp) movingLeft = false;
+
+  if (rightVpp >= rightOnVpp) movingRight = true;
+  if (rightVpp <= rightOffVpp) movingRight = false;
+
+  // Both active or both relaxed: no movement.
+  if (movingLeft && !movingRight) {
+    Mouse.move(-12, 0, 0);
+    Serial.println("left successful");
+  } else if (movingRight && !movingLeft) {
+    Mouse.move(12, 0, 0);
+    Serial.println("right successful");
   }
-
-  // Relax first, start on high, end on low
-    if (vpp <= leftOffVpp) {
-      ready = true;
-      movingleft = false;
-    } else if (ready && vpp >= leftOnVpp) {
-      movingLeft = true;
-    }
-  
-    // Movement continues between the thresholds, so no need for continuous moving
-    if (movingLeft) {
-      Mouse.move(-10, 0, 0);
-      Serial.println("left move successful");
-    }
-
-
 }
+
