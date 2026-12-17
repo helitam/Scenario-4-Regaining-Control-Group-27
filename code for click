@@ -1,11 +1,11 @@
 #include <Mouse.h>
 
 // Enter your measured thresholds in volts (Vpp)
-const float clickVpp   = 0.1;  // Click threshold
-const float releaseVpp = 0.04;  // Relaxation threshold
+const float clickVpp   = 0.1;  // Sets click threshold
+const float releaseVpp = 0.04;  // Sets relaxation threshold
 
-bool ready = false;  // Prevent repeated clicks
-byte count = 0;      // Count consecutive readings
+bool ready = false;  // Prevents repeated clicks
+byte count = 0;      // Counts consecutive measurements
 
 void setup() {
   Serial.begin(115200);
