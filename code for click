@@ -1,39 +1,71 @@
-const float vRef = 5.0;        // Reference value for conversion of ADC to volts
-const float threshold = 2.0;   // Not sure what the value is, placeholder here for now
-#include <Mouse.h>       
-const int safetyPin = A1;      // Connect a wire from GND to pin here so don't lose control of mouse
+#include <Mouse.h>
+
+// Enter your measured thresholds in volts (Vpp)
+const float clickVpp   = 0.1;  // Click threshold
+const float releaseVpp = 0.04;  // Relaxation threshold
+
+bool ready = false;  // Prevent repeated clicks
+byte count = 0;      // Count consecutive readings
 
 void setup() {
-  Serial.begin(115200);  
-  pinMode(safetyPin, INPUT_PULLUP);  // Prevents static noise when unplugged
+  Serial.begin(115200);
+  Mouse.begin();
 }
 
+
 void loop() {
-  if (digitalRead(safetyPin) == LOW) {
-    Mouse.begin();                                      // Turns on mouse click
-    int ADCvalueC = analogRead(A0);                     // Click is read from pin A0
-    float voltageC = (ADCvalueC * vRef)/ 1023.0;        // Converting ADC to voltage
 
-    int ADCvalueLR = analogRead(A2);                    // Repeat this code for other electrodes and pin inputs
-    float voltageLR = (ADCvalueLR * vRef)/ 1023.0;      // Converting ADC to voltage
+  // Measure the EMG signal over 50 ms
+  int lowest = 1023;
+  int highest = 0;
 
-    Serial.println(voltageC);                           // Live voltage
+  unsigned long start = millis();
 
-    if (voltageC > threshold){                          // Is click just one pin or combined with other pins?
-      Mouse.click(MOUSE_LEFT);
-      Serial.println("Mouse click on");
-      Mouse.end();
-    }
+  while (millis() - start < 50) {
+    int sample = analogRead(A0);
 
-    if (voltageLR > threshold){                     // Repeat this for other pins
-      Mouse.move(10, 0, 2);
-      Serial.println("Mouse click on");
-      Mouse.end();
+    if (sample < lowest) lowest = sample;
+    if (sample > highest) highest = sample;
+  }
+
+  // Calculate peak-to-peak voltage
+  float vpp = (highest - lowest) * 5.0 / 1023.0;
+
+  // Display Vpp in Serial Plotter
+  Serial.println(vpp, 3);
+
+  // Prevent invalid thresholds and saturated readings
+  if (releaseVpp <= 0 || releaseVpp >= clickVpp ||
+      clickVpp >= 5 || highest == 1023) {
+    ready = false;
+    count = 0;
+    return;
+  }
+
+  // Detect muscle relaxation
+  if (!ready) {
+
+    if (vpp <= releaseVpp) count++;
+    else count = 0;
+
+    // Allow another click after relaxation
+    if (count == 1) {
+      ready = true;
+      count = 0;
     }
 
   } else {
-      Mouse.release(MOUSE_ALL);     // Turns off mouse function
-    }
-  delay(10);
 
+    // Detect muscle contraction
+    if (vpp >= clickVpp) count++;
+    else count = 0;
+
+    // Perform one left mouse click
+    if (count == 1) {
+      Mouse.click(MOUSE_LEFT);
+      Serial.println("Click Successful");
+      ready = false;
+      count = 0;
+    }
+  }
 }
