@@ -1,12 +1,19 @@
 #include <Mouse.h>
 
-// So far just right only, once works then add the left as well
+// Right
 const int rightPin = A2;          // Pin for the right movement
 const float rightOnVpp  = 1.15;   // Above threshold to start the movement
 const float rightOffVpp = 1.05;   // Below threshold to stop moving
 
 bool ready = false;
 bool movingRight = false;
+
+// Left
+const int leftPin = A1;          // Pin for the right movement
+const float leftOnVpp  = 1.15;   // Above threshold to start the movement
+const float leftOffVpp = 1.05;   // Below threshold to stop moving
+
+bool movingLeft = false;
 
 void setup() {
   Serial.begin(115200);
@@ -50,4 +57,20 @@ void loop() {
     Mouse.move(10, 0, 0);
     Serial.println("right move successful");
   }
+
+  // Relax first, start on high, end on low
+    if (vpp <= leftOffVpp) {
+      ready = true;
+      movingleft = false;
+    } else if (ready && vpp >= leftOnVpp) {
+      movingLeft = true;
+    }
+  
+    // Movement continues between the thresholds, so no need for continuous moving
+    if (movingLeft) {
+      Mouse.move(-10, 0, 0);
+      Serial.println("left move successful");
+    }
+
+
 }
