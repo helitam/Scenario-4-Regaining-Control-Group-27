@@ -1,0 +1,158 @@
+#include <Mouse.h>
+
+// Establishing which pin is used for each channel.
+const int clickPin = A0;
+const int leftPin  = A1;
+const int rightPin = A2;
+const int upPin    = A3;
+const int downPin  = A4;
+
+// Establishing thresholds in Vpp.
+const float clickVpp    = 0.63;
+const float releaseVpp  = 0.40;
+
+const float leftOnVpp   = 1.30;
+const float leftOffVpp  = 0.75;
+const float rightOnVpp  = 1.15;
+const float rightOffVpp = 1.05;
+
+const float upOnVpp     = 1.30;
+const float upOffVpp    = 0.75;
+const float downOnVpp   = 1.15;
+const float downOffVpp  = 1.05;
+
+bool clickReady = false;
+bool horizontalReady = false;
+bool verticalReady = false;
+
+bool movingLeft = false;
+bool movingRight = false;
+bool movingUp = false;
+bool movingDown = false;
+
+void setup() {
+  Serial.begin(115200);
+  Mouse.begin();
+}
+
+void loop() {
+  int clickMin = 1023, clickMax = 0;
+  int leftMin = 1023, leftMax = 0;
+  int rightMin = 1023, rightMax = 0;
+  int upMin = 1023, upMax = 0;
+  int downMin = 1023, downMax = 0;
+  unsigned long start = millis();
+
+  // Samples all five inputs during the same 50 ms window.
+  while (millis() - start < 50) {
+    analogRead(clickPin);  // Discard the first reading after switching inputs
+    int click = analogRead(clickPin);
+    if (click < clickMin) clickMin = click;
+    if (click > clickMax) clickMax = click;
+
+    analogRead(leftPin);
+    int left = analogRead(leftPin);
+    if (left < leftMin) leftMin = left;
+    if (left > leftMax) leftMax = left;
+
+    analogRead(rightPin);
+    int right = analogRead(rightPin);
+    if (right < rightMin) rightMin = right;
+    if (right > rightMax) rightMax = right;
+
+    analogRead(upPin);
+    int up = analogRead(upPin);
+    if (up < upMin) upMin = up;
+    if (up > upMax) upMax = up;
+
+    analogRead(downPin);
+    int down = analogRead(downPin);
+    if (down < downMin) downMin = down;
+    if (down > downMax) downMax = down;
+  }
+
+  // Converts each Vpp reading to volts using a 5 V reference.
+  float clickSignal = (clickMax - clickMin) * 5.0 / 1023.0;
+  float leftVpp     = (leftMax - leftMin) * 5.0 / 1023.0;
+  float rightVpp    = (rightMax - rightMin) * 5.0 / 1023.0;
+  float upVpp       = (upMax - upMin) * 5.0 / 1023.0;
+  float downVpp     = (downMax - downMin) * 5.0 / 1023.0;
+
+  // Starts one Serial Monitor line for this 50 ms window.
+  Serial.print("Click_Vpp:");
+  Serial.print(clickSignal, 3);
+  Serial.print("\tLeft_Vpp:");
+  Serial.print(leftVpp, 3);
+  Serial.print("\tRight_Vpp:");
+  Serial.print(rightVpp, 3);
+  Serial.print("\tUp_Vpp:");
+  Serial.print(upVpp, 3);
+  Serial.print("\tDown_Vpp:");
+  Serial.print(downVpp, 3);
+
+  // Clicks once, then waits for relaxation.
+  if (releaseVpp <= 0 || releaseVpp >= clickVpp || clickVpp >= 5 || clickMax == 1023) {
+    clickReady = false;
+  } else if (clickSignal <= releaseVpp) {
+    clickReady = true;
+  } else if (clickReady && clickSignal >= clickVpp) {
+    Mouse.click(MOUSE_LEFT);
+    Serial.print(" | click successful");
+    clickReady = false;
+  }
+
+  // Left and right
+  bool leftValid = leftOffVpp > 0 && leftOffVpp < leftOnVpp && leftOnVpp < 5;
+  bool rightValid = rightOffVpp > 0 && rightOffVpp < rightOnVpp && rightOnVpp < 5;
+
+  if (!leftValid || !rightValid || leftMax == 1023 || rightMax == 1023) {
+    movingLeft = false;
+    movingRight = false;
+    horizontalReady = false;
+  } else if (!horizontalReady) {
+    horizontalReady = leftVpp <= leftOffVpp && rightVpp <= rightOffVpp;
+  } else {
+    if (leftVpp >= leftOnVpp) movingLeft = true;
+    if (leftVpp <= leftOffVpp) movingLeft = false;
+
+    if (rightVpp >= rightOnVpp) movingRight = true;
+    if (rightVpp <= rightOffVpp) movingRight = false;
+
+    if (movingLeft && !movingRight) {
+      Mouse.move(-10, 0, 0);
+      Serial.print(" | left successful");
+    } else if (movingRight && !movingLeft) {
+      Mouse.move(10, 0, 0);
+      Serial.print(" | right successful");
+    }
+  }
+
+  // Up and down
+  bool upValid = upOffVpp > 0 && upOffVpp < upOnVpp && upOnVpp < 5;
+  bool downValid = downOffVpp > 0 && downOffVpp < downOnVpp && downOnVpp < 5;
+
+  if (!upValid || !downValid || upMax == 1023 || downMax == 1023) {
+    movingUp = false;
+    movingDown = false;
+    verticalReady = false;
+  } else if (!verticalReady) {
+    verticalReady = upVpp <= upOffVpp && downVpp <= downOffVpp;
+  } else {
+    if (upVpp >= upOnVpp) movingUp = true;
+    if (upVpp <= upOffVpp) movingUp = false;
+
+    if (downVpp >= downOnVpp) movingDown = true;
+    if (downVpp <= downOffVpp) movingDown = false;
+
+    if (movingUp && !movingDown) {
+      Mouse.move(0, -12, 0);
+      Serial.print(" | up successful");
+    } else if (movingDown && !movingUp) {
+      Mouse.move(0, 12, 0);
+      Serial.print(" | down successful");
+    }
+  }
+
+  // Finishes the line after all actions, including simultaneous movements.
+  Serial.println();
+}
