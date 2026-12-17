@@ -1,12 +1,10 @@
 #include <Mouse.h>
 
-// Arduino Leonardo: horizontal movement only. A0 is unused.
-// Use two separate isolated EMG outputs in the 0-5 V input range.
+// Establishing which pins to use for the separate isolated EMG outputs.
 const int leftPin  = A1;
 const int rightPin = A2;
 
-// Enter your four measured thresholds in volts peak-to-peak.
-// Keep all four at zero to measure both channels without moving the cursor.
+// Establishing the different measured thresholds in Vpp.
 const float leftOnVpp   = 0.15;  // Start moving left
 const float leftOffVpp  = 0.025;  // Stop moving left
 const float rightOnVpp  = 0.2;  // Start moving right
@@ -26,7 +24,7 @@ void loop() {
   int rightMin = 1023, rightMax = 0;
   unsigned long start = millis();
 
-  // Sample both inputs during the same 50 ms window.
+  // Samples both inputs during the same 50 ms window.
   while (millis() - start < 50) {
     analogRead(leftPin);  // Discard the first reading after switching inputs
     int left = analogRead(leftPin);
@@ -39,7 +37,7 @@ void loop() {
     if (right > rightMax) rightMax = right;
   }
 
-  // Convert each peak-to-peak reading to volts using a 5 V reference.
+  // Converts each Vpp reading to volts using a 5 V reference.
   float leftVpp  = (leftMax - leftMin) * 5.0 / 1023.0;
   float rightVpp = (rightMax - rightMin) * 5.0 / 1023.0;
 
@@ -48,7 +46,7 @@ void loop() {
   Serial.print(",Right_Vpp:");
   Serial.println(rightVpp, 3);
 
-  // Measure only if any threshold is unset, invalid or an input clips high.
+  // Measures only if any threshold is unset, invalid or an input clips high.
   bool leftValid = leftOffVpp > 0 && leftOffVpp < leftOnVpp && leftOnVpp < 5;
   bool rightValid = rightOffVpp > 0 && rightOffVpp < rightOnVpp && rightOnVpp < 5;
   if (!leftValid || !rightValid || leftMax == 1023 || rightMax == 1023) {
@@ -58,13 +56,13 @@ void loop() {
     return;
   }
 
-  // Start only after both muscles have relaxed together.
+  // Starts only after both muscles have relaxed together.
   if (!ready) {
     ready = leftVpp <= leftOffVpp && rightVpp <= rightOffVpp;
     return;
   }
 
-  // Keep each direction's previous state between its two thresholds.
+  // Keeps each direction's previous state between its two thresholds.
   if (leftVpp >= leftOnVpp) movingLeft = true;
   if (leftVpp <= leftOffVpp) movingLeft = false;
 
