@@ -98,17 +98,17 @@ void loop() {
     clickReady = false;
   } else if (clickSignal <= releaseVpp) {  // if click signal read is less than the no click threshold, then will be able to click
     clickReady = true;
-  } else if (clickReady && clickSignal >= clickVpp) {  // if click is ready and exceeds threshold, then click
-    Mouse.begin();
+  } else if (clickReady && clickSignal >= clickVpp) {  // if click is ready and exceeds threshold, then click    
+    horizontalReady = false;
+    verticalReady = false;
     Mouse.click(MOUSE_LEFT);
     Serial.print(" | click successful");
     clickReady = false;
-    Mouse.end();
   }
 
   // Left and right
-  bool leftValid = leftOffVpp > 0 && leftOffVpp < leftOnVpp && leftOnVpp < 5;   // requirements for left movement and right movement below 
-  bool rightValid = rightOffVpp > 0 && rightOffVpp < rightOnVpp && rightOnVpp < 5;
+  bool leftValid = leftOffVpp > 0 && leftOffVpp < leftOnVpp && leftOnVpp < 5 && !(clickReady && clickSignal >= clickVpp) &&  !movingUp && !movingDown;   // requirements for left movement and right movement below 
+  bool rightValid = rightOffVpp > 0 && rightOffVpp < rightOnVpp && rightOnVpp < 5 && !(clickReady && clickSignal >= clickVpp) &&  !movingUp && !movingDown;
 
   if (!leftValid || !rightValid || leftMax == 1023 || rightMax == 1023) {  // if the left or the right requirements are not true then the mouse doesn't move
     movingLeft = false;
@@ -124,21 +124,21 @@ void loop() {
     if (rightVpp <= rightOffVpp) movingRight = false;
 
     if (movingLeft && !movingRight) {            // can only move left if the reading in the right pin is below the moving threshold 
-      Mouse.begin();
+      clickReady = false;       
+      verticalReady = false;
       Mouse.move(-10, 0, 0);
-      Mouse.end();
       Serial.print(" | left successful");
     } else if (movingRight && !movingLeft) {
-      Mouse.begin();
+      clickReady = false;       
+      verticalReady = false;
       Mouse.move(10, 0, 0);
-      Mouse.end();
       Serial.print(" | right successful");
     }
   }
 
   // Up and down - the code logic here is the same as the left and right
-  bool upValid = upOffVpp > 0 && upOffVpp < upOnVpp && upOnVpp < 5;
-  bool downValid = downOffVpp > 0 && downOffVpp < downOnVpp && downOnVpp < 5;
+  bool upValid = upOffVpp > 0 && upOffVpp < upOnVpp && upOnVpp < 5 && !(clickReady && clickSignal >= clickVpp) &&  !movingLeft && !movingRight;
+  bool downValid = downOffVpp > 0 && downOffVpp < downOnVpp && downOnVpp < 5 && !(clickReady && clickSignal >= clickVpp) &&  !movingLeft && !movingRight;
 
   if (!upValid || !downValid || upMax == 1023 || downMax == 1023) {
     movingUp = false;
@@ -153,15 +153,15 @@ void loop() {
     if (downVpp >= downOnVpp) movingDown = true;
     if (downVpp <= downOffVpp) movingDown = false;
 
-    if (movingUp && !movingDown) {
-      Mouse.begin();
+    if (movingUp && !movingDown) {          // move down
+      clickReady = false;       
+      horizontalReady = false;
       Mouse.move(0, -12, 0);
-      Mouse.end();
       Serial.print(" | up successful");
-    } else if (movingDown && !movingUp) {
-      Mouse.begin();
+    } else if (movingDown && !movingUp) {   // move up
+      clickReady = false;       
+      horizontalReady = false;
       Mouse.move(0, 12, 0);
-      Mouse.end();
       Serial.print(" | down successful");
     }
   }
