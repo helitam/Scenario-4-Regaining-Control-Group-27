@@ -21,7 +21,9 @@ const float upOffVpp    = 0.75;
 const float downOnVpp   = 1.15;
 const float downOffVpp  = 1.05;
 
-bool clickReady = false;
+
+// Boolean values to check the mouse triggers so no accidental misfire
+bool clickReady = false;       
 bool horizontalReady = false;
 bool verticalReady = false;
 
@@ -36,6 +38,7 @@ void setup() {
 }
 
 void loop() {
+  // Setting the range of 0-1023
   int clickMin = 1023, clickMax = 0;
   int leftMin = 1023, leftMax = 0;
   int rightMin = 1023, rightMax = 0;
@@ -91,21 +94,21 @@ void loop() {
   Serial.print(downVpp, 3);
 
   // Click, then wait for a relax
-  if (releaseVpp <= 0 || releaseVpp >= clickVpp || clickVpp >= 5 || clickMax == 1023) {
+  if (releaseVpp <= 0 || releaseVpp >= clickVpp || clickVpp >= 5 || clickMax == 1023) { // if any one of these are true, not click ready (safeguard against accidental click) 
     clickReady = false;
-  } else if (clickSignal <= releaseVpp) {
+  } else if (clickSignal <= releaseVpp) {  // if click signal read is less than the no click threshold, then will be able to click
     clickReady = true;
-  } else if (clickReady && clickSignal >= clickVpp) {
+  } else if (clickReady && clickSignal >= clickVpp) {  // if click is ready and exceeds threshold, then click
     Mouse.click(MOUSE_LEFT);
     Serial.print(" | click successful");
     clickReady = false;
   }
 
   // Left and right
-  bool leftValid = leftOffVpp > 0 && leftOffVpp < leftOnVpp && leftOnVpp < 5;
+  bool leftValid = leftOffVpp > 0 && leftOffVpp < leftOnVpp && leftOnVpp < 5;   // requirements for left movement and right movement below 
   bool rightValid = rightOffVpp > 0 && rightOffVpp < rightOnVpp && rightOnVpp < 5;
 
-  if (!leftValid || !rightValid || leftMax == 1023 || rightMax == 1023) {
+  if (!leftValid || !rightValid || leftMax == 1023 || rightMax == 1023) {  // if the left or the right requirements are not true then the mouse doesn't move
     movingLeft = false;
     movingRight = false;
     horizontalReady = false;
@@ -118,7 +121,7 @@ void loop() {
     if (rightVpp >= rightOnVpp) movingRight = true;
     if (rightVpp <= rightOffVpp) movingRight = false;
 
-    if (movingLeft && !movingRight) {
+    if (movingLeft && !movingRight) {            // can only move left if the reading in the right pin is below the moving threshold 
       Mouse.move(-10, 0, 0);
       Serial.print(" | left successful");
     } else if (movingRight && !movingLeft) {
@@ -127,7 +130,7 @@ void loop() {
     }
   }
 
-  // Up and down
+  // Up and down - the code logic here is the same as the left and right
   bool upValid = upOffVpp > 0 && upOffVpp < upOnVpp && upOnVpp < 5;
   bool downValid = downOffVpp > 0 && downOffVpp < downOnVpp && downOnVpp < 5;
 
