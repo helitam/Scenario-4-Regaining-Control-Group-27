@@ -22,15 +22,20 @@ const float downOnVpp   = 1.15;
 const float downOffVpp  = 1.05;
 
 
-// Boolean values to check the mouse triggers so no accidental misfire
-bool clickReady = false;       
-bool horizontalReady = false;
-bool verticalReady = false;
+// all channels have to be assessed together rather than in order
+bool armed = false;
 
 bool movingLeft = false;
 bool movingRight = false;
 bool movingUp = false;
 bool movingDown = false;
+
+
+// so that all chanels assessed together
+void updateHysteresis(bool &state, float vpp, float onV, float offV) {
+  if (vpp >= onV) state = true;
+  else if (vpp <= offV) state = false;
+}
 
 void setup() {
   Serial.begin(115200);
@@ -94,78 +99,50 @@ void loop() {
   Serial.print(downVpp, 3);
 
   // Click, then wait for a relax
-  if (releaseVpp <= 0 || releaseVpp >= clickVpp || clickVpp >= 5 || clickMax == 1023) { // if any one of these are true, not click ready (safeguard against accidental click) 
+  bool clicked = false;
+  if (releaseVpp <= 0 || releaseVpp >= clickVpp || clickVpp >= 5 || clickMax == 1023) {
     clickReady = false;
-  } else if (clickSignal <= releaseVpp) {  // if click signal read is less than the no click threshold, then will be able to click
+  } else if (clickSignal <= releaseVpp) {
     clickReady = true;
-  } else if (clickReady && clickSignal >= clickVpp) {  // if click is ready and exceeds threshold, then click    
-    horizontalReady = false;
-    verticalReady = false;
+  } else if (clickReady && clickSignal >= clickVpp) {
     Mouse.click(MOUSE_LEFT);
     Serial.print(" | click successful");
     clickReady = false;
+    clicked = true;
+    armed = false;               // must relax before any movement
   }
 
-  // Left and right
-  bool leftValid = leftOffVpp > 0 && leftOffVpp < leftOnVpp && leftOnVpp < 5 && !(clickReady && clickSignal >= clickVpp) &&  !movingUp && !movingDown;   // requirements for left movement and right movement below 
-  bool rightValid = rightOffVpp > 0 && rightOffVpp < rightOnVpp && rightOnVpp < 5 && !(clickReady && clickSignal >= clickVpp) &&  !movingUp && !movingDown;
+  // Each channel gets its own hysteresis, independent of the others
+  updateHysteresis(movingLeft,  leftVpp,  leftOnVpp,  leftOffVpp);
+  updateHysteresis(movingRight, rightVpp, rightOnVpp, rightOffVpp);
+  updateHysteresis(movingUp,    upVpp,    upOnVpp,    upOffVpp);
+  updateHysteresis(movingDown,  downVpp,  downOnVpp,  downOffVpp);
 
-  if (!leftValid || !rightValid || leftMax == 1023 || rightMax == 1023) {  // if the left or the right requirements are not true then the mouse doesn't move
-    movingLeft = false;
-    movingRight = false;
-    horizontalReady = false;
-  } else if (!horizontalReady) {
-    horizontalReady = leftVpp <= leftOffVpp && rightVpp <= rightOffVpp;
-  } else {
-    if (leftVpp >= leftOnVpp) movingLeft = true;
-    if (leftVpp <= leftOffVpp) movingLeft = false;
+  // Re-arm only when everything is relaxed
+  if (leftVpp <= leftOffVpp && rightVpp <= rightOffVpp &&
+      upVpp <= upOffVpp && downVpp <= downOffVpp) {
+    armed = true;
+  }
 
-    if (rightVpp >= rightOnVpp) movingRight = true;
-    if (rightVpp <= rightOffVpp) movingRight = false;
+  if (armed && !clicked) {
+    // Opposite channels cancel out (both active = no movement on that axis)
+    bool h = movingLeft != movingRight;
+    bool v = movingUp != movingDown;
 
-    if (movingLeft && !movingRight) {            // can only move left if the reading in the right pin is below the moving threshold 
-      clickReady = false;       
-      verticalReady = false;
-      Mouse.move(-10, 0, 0);
-      Serial.print(" | left successful");
-    } else if (movingRight && !movingLeft) {
-      clickReady = false;       
-      verticalReady = false;
-      Mouse.move(10, 0, 0);
-      Serial.print(" | right successful");
+    // Strength = how far above its own "on" threshold; strongest axis wins
+    float strengthH = !h ? 0 : (movingLeft ? leftVpp / leftOnVpp : rightVpp / rightOnVpp);
+    float strengthV = !v ? 0 : (movingUp   ? upVpp   / upOnVpp   : downVpp  / downOnVpp);
+
+    if (strengthH > 0 && strengthH >= strengthV) {
+      clickReady = false;
+      if (movingLeft) { Mouse.move(-10, 0, 0); Serial.print(" | left successful"); }
+      else            { Mouse.move(10, 0, 0);  Serial.print(" | right successful"); }
+    } else if (strengthV > 0) {
+      clickReady = false;
+      if (movingUp)   { Mouse.move(0, -12, 0); Serial.print(" | up successful"); }
+      else            { Mouse.move(0, 12, 0);  Serial.print(" | down successful"); }
     }
   }
 
-  // Up and down - the code logic here is the same as the left and right
-  bool upValid = upOffVpp > 0 && upOffVpp < upOnVpp && upOnVpp < 5 && !(clickReady && clickSignal >= clickVpp) &&  !movingLeft && !movingRight;
-  bool downValid = downOffVpp > 0 && downOffVpp < downOnVpp && downOnVpp < 5 && !(clickReady && clickSignal >= clickVpp) &&  !movingLeft && !movingRight;
-
-  if (!upValid || !downValid || upMax == 1023 || downMax == 1023) {
-    movingUp = false;
-    movingDown = false;
-    verticalReady = false;
-  } else if (!verticalReady) {
-    verticalReady = upVpp <= upOffVpp && downVpp <= downOffVpp;
-  } else {
-    if (upVpp >= upOnVpp) movingUp = true;
-    if (upVpp <= upOffVpp) movingUp = false;
-
-    if (downVpp >= downOnVpp) movingDown = true;
-    if (downVpp <= downOffVpp) movingDown = false;
-
-    if (movingUp && !movingDown) {          // move down
-      clickReady = false;       
-      horizontalReady = false;
-      Mouse.move(0, -12, 0);
-      Serial.print(" | up successful");
-    } else if (movingDown && !movingUp) {   // move up
-      clickReady = false;       
-      horizontalReady = false;
-      Mouse.move(0, 12, 0);
-      Serial.print(" | down successful");
-    }
-  }
-
-  // Prints the signal and whichever movement (if its happened) success line
   Serial.println();
 }
