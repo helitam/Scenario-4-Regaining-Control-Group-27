@@ -86,7 +86,7 @@ void loop() {
   float upVpp       = (upMax - upMin) * 5.0 / 1023.0;
   float downVpp     = (downMax - downMin) * 5.0 / 1023.0;
 
-  // Prints the voltage live so threshold can be fine-tuned
+  // prints the threshold so it can be seen live and thresholds changed
   Serial.print("Click_Vpp:");
   Serial.print(clickSignal, 3);
   Serial.print("\tLeft_Vpp:");
@@ -98,7 +98,7 @@ void loop() {
   Serial.print("\tDown_Vpp:");
   Serial.print(downVpp, 3);
 
-  // Click, then wait for a relax
+  // Clicks and then waits for relaxation
   bool clicked = false;
   if (releaseVpp <= 0 || releaseVpp >= clickVpp || clickVpp >= 5 || clickMax == 1023) {
     clickReady = false;
@@ -112,24 +112,24 @@ void loop() {
     armed = false;               // must relax before any movement
   }
 
-  // Each channel gets its own hysteresis, independent of the others
+  // there is hysteresis for each individual movement
   updateHysteresis(movingLeft,  leftVpp,  leftOnVpp,  leftOffVpp);
   updateHysteresis(movingRight, rightVpp, rightOnVpp, rightOffVpp);
   updateHysteresis(movingUp,    upVpp,    upOnVpp,    upOffVpp);
   updateHysteresis(movingDown,  downVpp,  downOnVpp,  downOffVpp);
 
-  // Re-arm only when everything is relaxed
+  // Re-armed only when everything is relaxed below threshold
   if (leftVpp <= leftOffVpp && rightVpp <= rightOffVpp &&
       upVpp <= upOffVpp && downVpp <= downOffVpp) {
     armed = true;
   }
 
   if (armed && !clicked) {
-    // Opposite channels cancel out (both active = no movement on that axis)
+    // if left/right or up/down both trigger, it cancels out
     bool h = movingLeft != movingRight;
     bool v = movingUp != movingDown;
 
-    // Strength = how far above its own "on" threshold; strongest axis wins
+    // Strength is level above the on threshold, and whichever left/right or up/down is stronger takes priority
     float strengthH = !h ? 0 : (movingLeft ? leftVpp / leftOnVpp : rightVpp / rightOnVpp);
     float strengthV = !v ? 0 : (movingUp   ? upVpp   / upOnVpp   : downVpp  / downOnVpp);
 
