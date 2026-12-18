@@ -24,6 +24,7 @@ const float downOffVpp  = 1.05;
 
 // all channels have to be assessed together rather than in order
 bool armed = false;
+bool clickReady = false;
 
 bool movingLeft = false;
 bool movingRight = false;
