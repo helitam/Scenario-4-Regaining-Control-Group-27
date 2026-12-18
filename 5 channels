@@ -1,13 +1,13 @@
 #include <Mouse.h>
 
-// Establishing which pin is used for each channel.
+// State pin for each channel
 const int clickPin = A0;
 const int leftPin  = A1;
 const int rightPin = A2;
 const int upPin    = A3;
 const int downPin  = A4;
 
-// Establishing thresholds in Vpp.
+// Threshold vpp values, we need to make sure to check these
 const float clickVpp    = 0.63;
 const float releaseVpp  = 0.40;
 
@@ -43,7 +43,7 @@ void loop() {
   int downMin = 1023, downMax = 0;
   unsigned long start = millis();
 
-  // Samples all five inputs during the same 50 ms window.
+  // All inputs sampled in the same timeframe window
   while (millis() - start < 50) {
     analogRead(clickPin);  // Discard the first reading after switching inputs
     int click = analogRead(clickPin);
@@ -71,14 +71,14 @@ void loop() {
     if (down > downMax) downMax = down;
   }
 
-  // Converts each Vpp reading to volts using a 5 V reference.
+  // Convert the vpp to v using the 5v reference
   float clickSignal = (clickMax - clickMin) * 5.0 / 1023.0;
   float leftVpp     = (leftMax - leftMin) * 5.0 / 1023.0;
   float rightVpp    = (rightMax - rightMin) * 5.0 / 1023.0;
   float upVpp       = (upMax - upMin) * 5.0 / 1023.0;
   float downVpp     = (downMax - downMin) * 5.0 / 1023.0;
 
-  // Starts one Serial Monitor line for this 50 ms window.
+  // Prints the voltage live so threshold can be fine-tuned
   Serial.print("Click_Vpp:");
   Serial.print(clickSignal, 3);
   Serial.print("\tLeft_Vpp:");
@@ -90,7 +90,7 @@ void loop() {
   Serial.print("\tDown_Vpp:");
   Serial.print(downVpp, 3);
 
-  // Clicks once, then waits for relaxation.
+  // Click, then wait for a relax
   if (releaseVpp <= 0 || releaseVpp >= clickVpp || clickVpp >= 5 || clickMax == 1023) {
     clickReady = false;
   } else if (clickSignal <= releaseVpp) {
@@ -153,6 +153,6 @@ void loop() {
     }
   }
 
-  // Finishes the line after all actions, including simultaneous movements.
+  // Prints the signal and whichever movement (if its happened) success line
   Serial.println();
 }
