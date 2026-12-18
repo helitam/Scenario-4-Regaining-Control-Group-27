@@ -99,9 +99,11 @@ void loop() {
   } else if (clickSignal <= releaseVpp) {  // if click signal read is less than the no click threshold, then will be able to click
     clickReady = true;
   } else if (clickReady && clickSignal >= clickVpp) {  // if click is ready and exceeds threshold, then click
+    Mouse.begin();
     Mouse.click(MOUSE_LEFT);
     Serial.print(" | click successful");
     clickReady = false;
+    Mouse.end();
   }
 
   // Left and right
@@ -122,10 +124,14 @@ void loop() {
     if (rightVpp <= rightOffVpp) movingRight = false;
 
     if (movingLeft && !movingRight) {            // can only move left if the reading in the right pin is below the moving threshold 
+      Mouse.begin();
       Mouse.move(-10, 0, 0);
+      Mouse.end();
       Serial.print(" | left successful");
     } else if (movingRight && !movingLeft) {
+      Mouse.begin();
       Mouse.move(10, 0, 0);
+      Mouse.end();
       Serial.print(" | right successful");
     }
   }
@@ -148,10 +154,14 @@ void loop() {
     if (downVpp <= downOffVpp) movingDown = false;
 
     if (movingUp && !movingDown) {
+      Mouse.begin();
       Mouse.move(0, -12, 0);
+      Mouse.end();
       Serial.print(" | up successful");
     } else if (movingDown && !movingUp) {
+      Mouse.begin();
       Mouse.move(0, 12, 0);
+      Mouse.end();
       Serial.print(" | down successful");
     }
   }
